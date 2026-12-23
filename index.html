@@ -21,6 +21,12 @@
     </form>
 
     <div id="app" hidden>
+      <nav aria-label="Abas">
+        <button id="aba-compras" aria-pressed="true">Compras</button>
+        <button id="aba-dashboard" aria-pressed="false">Dashboard</button>
+      </nav>
+
+      <div id="compras">
       <section>
         <h2>Nova nota</h2>
         <label for="texto">Cole aqui o texto da NFC-e</label>
@@ -43,6 +49,30 @@
         <p id="vazio"></p>
         <div id="produtos"></div>
       </section>
+      </div>
+
+      <div id="dashboard" hidden>
+        <p id="sem-dados">Nenhuma compra gravada ainda.</p>
+        <div id="com-dados">
+          <section>
+            <h2>Evolução do preço</h2>
+            <label for="produto">Produto</label>
+            <select id="produto"></select>
+            <p class="legenda"><span class="chave pago"></span> Paguei <span class="chave visto"></span> Pesquisei</p>
+            <div id="grafico"></div>
+            <p id="leitura" aria-live="polite"></p>
+            <div class="rolagem"><table>
+              <thead><tr><th>Data</th><th>Preço</th><th>Tipo</th><th>Mercado</th></tr></thead>
+              <tbody id="dados"></tbody>
+            </table></div>
+          </section>
+          <section>
+            <h2>O que mais mudou</h2>
+            <p id="sem-mudancas">Ainda não há preços em datas diferentes. Grave outra nota ou lance um preço pesquisado para ver a evolução.</p>
+            <div class="rolagem"><table><tbody id="mudancas"></tbody></table></div>
+          </section>
+        </div>
+      </div>
     </div>
   </main>
   <script type="module" src="/src/main.js"></script>

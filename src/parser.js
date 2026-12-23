@@ -92,3 +92,15 @@ export function agruparPrecos(linhas) {
     })
     .sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'))
 }
+
+// Change from the first price paid to the latest price known (paid or seen), biggest first.
+export function evolucao(produtos) {
+  return produtos
+    .flatMap(({ descricao, historico }) => {
+      const primeiro = historico.find((h) => !h.pesquisa)
+      const ultimo = historico.at(-1)
+      if (Date.parse(ultimo.emitida_em) <= Date.parse(primeiro.emitida_em)) return []
+      return [{ descricao, primeiro, ultimo, variacao: (ultimo.valor_unit / primeiro.valor_unit - 1) * 100 }]
+    })
+    .sort((a, b) => Math.abs(b.variacao) - Math.abs(a.variacao))
+}

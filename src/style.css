@@ -3,8 +3,8 @@ body { margin: 0; padding: 1rem; }
 main { max-width: 44rem; margin: auto; }
 header { display: flex; justify-content: space-between; align-items: center; }
 label { display: block; margin: .5rem 0 .25rem; }
-input, textarea, button { font: inherit; padding: .5rem; box-sizing: border-box; }
-input, textarea { width: 100%; }
+input, textarea, select, button { font: inherit; padding: .5rem; box-sizing: border-box; }
+input, textarea, select { width: 100%; }
 button { margin-top: .5rem; cursor: pointer; }
 [hidden] { display: none !important; }
 .rolagem { overflow-x: auto; }
@@ -16,3 +16,21 @@ summary { cursor: pointer; }
 .caiu { color: #2a8a3e; }
 #msg:empty { display: none; }
 #msg { padding: .5rem; border: 1px solid; border-radius: .25rem; }
+
+:root { --pago: #257de0; --visto: #f47230; --fundo: Canvas; }
+@media (prefers-color-scheme: dark) { :root { --pago: #338ced; --visto: #e76624; } }
+nav { display: flex; gap: .5rem; border-bottom: 1px solid #8884; padding-bottom: .5rem; }
+nav button { flex: 1; margin: 0; }
+nav button[aria-pressed="true"] { font-weight: bold; border-bottom: 3px solid var(--pago); }
+svg { display: block; overflow: visible; }
+svg text { fill: currentColor; font-size: 11px; opacity: .75; }
+.grade { stroke: #8884; }
+.serie { fill: none; stroke: var(--pago); stroke-width: 2; }
+circle.pago, circle.visto { stroke: var(--fundo); stroke-width: 2; }
+circle.pago { fill: var(--pago); }
+circle.visto { fill: var(--visto); }
+.chave { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-left: .75rem; }
+.chave.pago { background: var(--pago); margin-left: 0; }
+.chave.visto { background: var(--visto); }
+#leitura { min-height: 1.5em; font-weight: bold; }
+button.link { background: none; border: 0; padding: 0; margin: 0; text-align: left; text-decoration: underline; color: inherit; }

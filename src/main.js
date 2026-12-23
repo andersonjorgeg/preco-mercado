@@ -1,23 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 import { parseNota, agruparPrecos, lerPreco } from './parser.js'
+import { $, brl, data, pct, el, linha } from './dom.js'
+import { desenharDashboard } from './dashboard.js'
 
-const $ = (id) => document.getElementById(id)
-const brl = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-const data = (s) => new Date(s).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
 const avisar = (texto) => { $('msg').textContent = texto }
-
-// textContent only: receipt text is untrusted input.
-function el(tag, texto, classe) {
-  const e = document.createElement(tag)
-  if (texto != null) e.textContent = texto
-  if (classe) e.className = classe
-  return e
-}
-const linha = (celulas) => {
-  const tr = el('tr')
-  tr.append(...celulas.map((c) => el('td', c)))
-  return tr
-}
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -57,9 +43,9 @@ async function carregar() {
     return avisar(`Erro ao carregar: ${e.message}`)
   }
   listar()
+  desenharDashboard(produtos)
 }
 
-const pct = (n) => `${Math.abs(n).toFixed(1).replace('.', ',')}%`
 const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
 
 function campo(rotulo, atributos) {
@@ -141,6 +127,16 @@ function listar() {
 
 $('busca').oninput = listar
 
+function abrirAba(aba) {
+  for (const nome of ['compras', 'dashboard']) {
+    $(nome).hidden = nome !== aba
+    $(`aba-${nome}`).setAttribute('aria-pressed', nome === aba)
+  }
+  desenharDashboard()
+}
+$('aba-compras').onclick = () => abrirAba('compras')
+$('aba-dashboard').onclick = () => abrirAba('dashboard')
+
 $('texto').oninput = () => {
   nota = null
   $('previa').hidden = true
@@ -192,6 +188,8 @@ db.auth.onAuthStateChange((_evento, sessao) => {
   produtos = []
   abertos.clear()
   listar()
+  desenharDashboard(produtos)
+  abrirAba('compras')
   $('texto').value = ''
   $('texto').oninput()
   // Deferred: calling Supabase inside this callback can deadlock the auth lock.

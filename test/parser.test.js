@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseNota, agruparPrecos, lerPreco } from '../src/parser.js'
+import { parseNota, agruparPrecos, lerPreco, evolucao } from '../src/parser.js'
 
 const nota = `NFC-e
 MERCADO EXEMPLO LTDA
@@ -69,4 +69,14 @@ test('reads typed prices', () => {
   assert.equal(lerPreco('1.234,50'), 1234.5)
   assert.ok(Number.isNaN(lerPreco('abc')))
   assert.ok(Number.isNaN(lerPreco('0')))
+})
+
+test('ranks price changes over time', () => {
+  const l = (descricao, emitida_em, valor_unit, extra) => ({ descricao, mercado: 'G', emitida_em, valor_unit, ...extra })
+  const r = evolucao(agruparPrecos([
+    l('A', '2026-01-01', 10), l('A', '2026-02-01', 11),
+    l('B', '2026-01-01', 10), l('B', '2026-02-01', 7, { pesquisa: true }),
+    l('C', '2026-01-01', 5),
+  ]))
+  assert.deepEqual(r.map((c) => [c.descricao, Math.round(c.variacao)]), [['B', -30], ['A', 10]])
 })
