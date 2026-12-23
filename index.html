@@ -54,11 +54,16 @@
       <div id="dashboard" hidden>
         <p id="sem-dados">Nenhuma compra gravada ainda.</p>
         <div id="com-dados">
+          <p class="legenda"><span class="chave pago"></span> Paguei <span class="chave visto"></span> Pesquisei</p>
+          <section>
+            <h2>Pesquisa × o que paguei</h2>
+            <p id="sem-pesquisas">Nenhum preço pesquisado desde a última compra.</p>
+            <div id="resumo-pesquisas"></div>
+          </section>
           <section>
             <h2>Evolução do preço</h2>
             <label for="produto">Produto</label>
             <select id="produto"></select>
-            <p class="legenda"><span class="chave pago"></span> Paguei <span class="chave visto"></span> Pesquisei</p>
             <div id="grafico"></div>
             <div class="rolagem"><table>
               <thead><tr><th>Data</th><th>Preço</th><th>Tipo</th><th>Mercado</th></tr></thead>

@@ -33,6 +33,7 @@ figcaption { font-weight: bold; margin-bottom: .25rem; }
 .barra.visto { background: var(--visto); }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 small { display: block; opacity: .75; }
+.produto { margin: .75rem 0 0; font-size: .9rem; }
 .chave { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-left: .75rem; }
 .chave.pago { background: var(--pago); margin-left: 0; }
 .chave.visto { background: var(--visto); }

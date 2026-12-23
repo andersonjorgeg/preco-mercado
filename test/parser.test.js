@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseNota, agruparPrecos, lerPreco, evolucao, nomeMercado } from '../src/parser.js'
+import { parseNota, agruparPrecos, lerPreco, evolucao, nomeMercado, resumoPesquisas } from '../src/parser.js'
 
 const nota = `NFC-e
 MERCADO EXEMPLO LTDA
@@ -87,4 +87,20 @@ test('ranks price changes inside each market', () => {
     l('B', '2026-01-01', 10), l('B', '2026-02-01', 7, { pesquisa: true, mercado: 'G' }),
   ]), ['Outro', 'G'])
   assert.deepEqual(r.map((c) => [c.descricao, c.mercado, Math.round(c.variacao)]), [['B', 'G', -30], ['A', 'G', 10]])
+})
+
+test('matches a typed branch name by the receipt address', () => {
+  const nota = 'CASAS GUANABARA COMESTIVEIS LTDA-FL06'
+  const endereco = 'RUA X, 758, CENTRO, ITAGUAI, RJ'
+  assert.equal(nomeMercado(nota, ['Rio Sul Itaguaí', 'Guanabara Itaguaí'], endereco), 'Guanabara Itaguaí')
+  assert.equal(nomeMercado(nota, ['Itaguaí'], endereco), 'CASAS GUANABARA') // city alone is not a market
+})
+
+test('sums what was seen against what was paid, per market', () => {
+  const l = (descricao, emitida_em, valor_unit, extra) => ({ descricao, mercado: 'M', emitida_em, valor_unit, ...extra })
+  const [m] = resumoPesquisas(agruparPrecos([
+    l('A', '2026-01-01', 10), l('A', '2026-02-01', 12, { pesquisa: true }),
+    l('B', '2026-01-01', 5), l('B', '2026-02-01', 4, { pesquisa: true }),
+  ]), ['M'])
+  assert.deepEqual([m.nome, m.pago, m.visto, m.itens.map((i) => i.descricao)], ['M', 15, 16, ['A', 'B']])
 })

@@ -95,10 +95,15 @@ export function agruparPrecos(linhas) {
 
 const simples = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
-// Market name shown in the dashboard: the receipt says "CASAS GUANABARA COMESTIVEIS LTDA-FL06" and the
-// user types "Guanabara", so a typed name found as whole words in another one wins.
-export function nomeMercado(nome, digitados) {
-  const achado = digitados.find((d) => ` ${simples(nome).replace(/[^a-z0-9]+/g, ' ')} `.includes(` ${simples(d)} `))
+// Market name shown in the dashboard: the receipt says "CASAS GUANABARA COMESTIVEIS LTDA-FL06" and the user
+// types "Guanabara Itaguaí", so a typed name wins when all its words are in the receipt's name or address.
+export function nomeMercado(nome, digitados, endereco = '') {
+  const palavras = (s) => simples(s).split(/[^a-z0-9]+/).filter(Boolean)
+  const doNome = palavras(nome)
+  const todas = new Set([...doNome, ...palavras(endereco ?? '')])
+  const [achado] = digitados
+    .filter((d) => palavras(d).every((p) => todas.has(p)) && palavras(d).some((p) => doNome.includes(p)))
+    .sort((a, b) => palavras(b).length - palavras(a).length)
   if (achado) return achado.trim()
   return nome.replace(/(\s+COMESTIVEIS)?\s+(LTDA|EIRELI|S\/?\.?A\.?(?=\s|-|$)).*$/i, '').trim()
 }
@@ -106,7 +111,7 @@ export function nomeMercado(nome, digitados) {
 export function separarMercados(historico, digitados) {
   const mercados = new Map()
   for (const h of historico) {
-    const nome = nomeMercado(h.mercado, digitados)
+    const nome = nomeMercado(h.mercado, digitados, h.endereco)
     const chave = simples(nome)
     if (!mercados.has(chave)) mercados.set(chave, { nome, linhas: [] })
     mercados.get(chave).linhas.push(h)
@@ -124,4 +129,16 @@ export function evolucao(produtos, digitados) {
       return [{ descricao, mercado: nome, primeiro, ultimo, variacao: (ultimo.valor_unit / primeiro.valor_unit - 1) * 100 }]
     }))
     .sort((a, b) => Math.abs(b.variacao) - Math.abs(a.variacao))
+}
+
+// Latest price seen in each market against the last price paid, biggest increase first.
+export function resumoPesquisas(produtos, digitados) {
+  const vistos = produtos.flatMap((p) => p.vistos.map((v) => ({ ...v, descricao: p.descricao, pago: p.atual })))
+  return separarMercados(vistos, digitados).map(({ nome, linhas }) => ({
+    nome,
+    itens: linhas.sort((a, b) => b.diferenca - a.diferenca),
+    // One of each, summed in cents.
+    pago: linhas.reduce((s, l) => s + Math.round(l.pago * 100), 0) / 100,
+    visto: linhas.reduce((s, l) => s + Math.round(l.valor_unit * 100), 0) / 100,
+  }))
 }

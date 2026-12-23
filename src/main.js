@@ -32,7 +32,7 @@ async function buscarTudo(tabela, colunas) {
 async function carregar() {
   try {
     const [itens, pesquisas] = await Promise.all([
-      buscarTudo('itens', 'descricao, valor_unit, compras(mercado, emitida_em)'),
+      buscarTudo('itens', 'descricao, valor_unit, compras(mercado, emitida_em, endereco)'),
       buscarTudo('pesquisas', 'id, descricao, mercado, valor_unit, data'),
     ])
     produtos = agruparPrecos([

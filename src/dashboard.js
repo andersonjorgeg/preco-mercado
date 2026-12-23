@@ -1,22 +1,47 @@
-import { evolucao, separarMercados } from './parser.js'
+import { evolucao, separarMercados, resumoPesquisas } from './parser.js'
 import { $, brl, data, pct, el, linha } from './dom.js'
 
 let produtos = []
 let escolhido
 let digitados = []
 
+function barra(rotulo, valor, maximo, tipo) {
+  const item = el('li')
+  const trilho = el('span', null, 'trilho')
+  const cor = el('span', null, `barra ${tipo}`)
+  cor.style.width = `${(valor / maximo) * 100}%`
+  trilho.append(cor)
+  item.append(el('span', rotulo), trilho, el('span', brl(valor)))
+  return item
+}
+
+const variacaoEm = (n) => n > 0 ? el('strong', `▲ ${pct(n)}`, 'subiu') : n < 0 ? el('strong', `▼ ${pct(n)}`, 'caiu') : el('strong', 'igual')
+
+// Each product has its own scale here: the point is paid against seen, not product against product.
+function resumo({ nome, itens, pago, visto }) {
+  const figura = el('figure')
+  const total = el('p', `${itens.length} ${itens.length > 1 ? 'produtos' : 'produto'}, 1 de cada: paguei ${brl(pago)}, pesquisei ${brl(visto)} `)
+  total.append(variacaoEm((visto / pago - 1) * 100))
+  figura.append(el('figcaption', nome), total)
+  for (const i of itens) {
+    const titulo = el('p', `${i.descricao} `, 'produto')
+    titulo.append(variacaoEm(i.diferenca))
+    const lista = el('ul', null, 'barras')
+    const maximo = Math.max(i.pago, i.valor_unit)
+    lista.append(barra('paguei', i.pago, maximo, 'pago'), barra(data(i.emitida_em), i.valor_unit, maximo, 'visto'))
+    figura.append(titulo, lista)
+  }
+  return figura
+}
+
 // One horizontal bar chart per market, oldest first, all on the same zero-based scale.
 function grafico({ nome, linhas }, maximo) {
   const figura = el('figure')
   const lista = el('ul', null, 'barras')
   lista.append(...linhas.map((h) => {
-    const item = el('li')
-    const trilho = el('span', null, 'trilho')
-    const barra = el('span', null, `barra ${h.pesquisa ? 'visto' : 'pago'}`)
-    barra.style.width = `${(h.valor_unit / maximo) * 100}%`
-    trilho.append(barra)
+    const item = barra(data(h.emitida_em), h.valor_unit, maximo, h.pesquisa ? 'visto' : 'pago')
     // The bar color is not the only cue: screen readers get the type as text.
-    item.append(el('span', data(h.emitida_em)), trilho, el('span', brl(h.valor_unit)), el('span', h.pesquisa ? 'pesquisei' : 'paguei', 'so-leitor'))
+    item.append(el('span', h.pesquisa ? 'pesquisei' : 'paguei', 'so-leitor'))
     return item
   }))
   figura.append(el('figcaption', nome), lista)
@@ -47,6 +72,10 @@ export function desenharDashboard(novos) {
   // Names the user typed, from every product, so receipts group the same way everywhere.
   digitados = [...new Set(produtos.flatMap((p) => p.historico.filter((h) => h.pesquisa).map((h) => h.mercado)))]
 
+  const pesquisados = resumoPesquisas(produtos, digitados)
+  $('sem-pesquisas').hidden = pesquisados.length > 0
+  $('resumo-pesquisas').replaceChildren(...pesquisados.map(resumo))
+
   const mudancas = evolucao(produtos, digitados)
   $('sem-mudancas').hidden = mudancas.length > 0
   $('mudancas').replaceChildren(...mudancas.map((c) => {
@@ -58,9 +87,8 @@ export function desenharDashboard(novos) {
     }
     const nome = el('td')
     nome.append(botao, el('small', c.mercado))
-    const [texto, classe] = c.variacao > 0 ? [`▲ ${pct(c.variacao)}`, 'subiu'] : c.variacao < 0 ? [`▼ ${pct(c.variacao)}`, 'caiu'] : ['igual', '']
     const variacao = el('td')
-    variacao.append(el('strong', texto, classe))
+    variacao.append(variacaoEm(c.variacao))
     const tr = el('tr')
     tr.append(nome, el('td', `${brl(c.primeiro.valor_unit)} → ${brl(c.ultimo.valor_unit)}`), variacao)
     return tr
