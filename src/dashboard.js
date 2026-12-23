@@ -1,62 +1,32 @@
-import { evolucao } from './parser.js'
+import { evolucao, separarMercados } from './parser.js'
 import { $, brl, data, pct, el, linha } from './dom.js'
 
 let produtos = []
 let escolhido
+let digitados = []
 
-function svg(tag, atributos, texto) {
-  const e = document.createElementNS('http://www.w3.org/2000/svg', tag)
-  for (const [k, v] of Object.entries(atributos)) e.setAttribute(k, v)
-  if (texto != null) e.textContent = texto
-  return e
-}
-
-const descrever = (h) => `${data(h.emitida_em)} · ${brl(h.valor_unit)} · ${h.pesquisa ? 'pesquisei' : 'paguei'} · ${h.mercado}`
-
-// Line = prices paid; loose dots = prices seen. One price axis, x proportional to time.
-function grafico(historico) {
-  const L = Math.max($('grafico').clientWidth, 280)
-  const A = 240
-  const m = { e: 64, d: 12, c: 12, b: 28 }
-  const tempos = historico.map((h) => Date.parse(h.emitida_em))
-  const precos = historico.map((h) => h.valor_unit)
-  const [t0, t1] = [Math.min(...tempos), Math.max(...tempos)]
-  const folga = (Math.max(...precos) - Math.min(...precos)) * 0.15 || precos[0] * 0.1
-  const [p0, p1] = [Math.max(0, Math.min(...precos) - folga), Math.max(...precos) + folga]
-  const x = (t) => (t1 === t0 ? (m.e + L - m.d) / 2 : m.e + 6 + ((t - t0) / (t1 - t0)) * (L - m.e - m.d - 12))
-  const y = (p) => m.c + (1 - (p - p0) / (p1 - p0)) * (A - m.c - m.b)
-
-  const g = svg('svg', { width: L, height: A, role: 'group', 'aria-label': 'Evolução do preço ao longo do tempo' })
-  for (const p of [p0, (p0 + p1) / 2, p1]) {
-    g.append(
-      svg('line', { x1: m.e, x2: L - m.d, y1: y(p), y2: y(p), class: 'grade' }),
-      svg('text', { x: m.e - 6, y: y(p) + 4, 'text-anchor': 'end' }, brl(p)),
-    )
-  }
-  g.append(svg('text', { x: x(t0), y: A - 8, 'text-anchor': t1 === t0 ? 'middle' : 'start' }, data(t0)))
-  if (t1 !== t0) g.append(svg('text', { x: x(t1), y: A - 8, 'text-anchor': 'end' }, data(t1)))
-
-  const pagos = historico.filter((h) => !h.pesquisa)
-  g.append(svg('polyline', { class: 'serie', points: pagos.map((h) => `${x(Date.parse(h.emitida_em))},${y(h.valor_unit)}`).join(' ') }))
-  for (const h of historico) {
-    const centro = { cx: x(Date.parse(h.emitida_em)), cy: y(h.valor_unit) }
-    const ponto = svg('g', { tabindex: 0, role: 'img', 'aria-label': descrever(h) })
-    ponto.append(
-      svg('circle', { ...centro, r: 5, class: h.pesquisa ? 'visto' : 'pago' }),
-      svg('circle', { ...centro, r: 14, fill: 'transparent' }),
-    )
-    // Hover, tap and keyboard focus all write to the same readout line.
-    const mostrar = () => { $('leitura').textContent = descrever(h) }
-    ponto.onpointerenter = ponto.onclick = ponto.onfocus = mostrar
-    g.append(ponto)
-  }
-  return g
+// One horizontal bar chart per market, oldest first, all on the same zero-based scale.
+function grafico({ nome, linhas }, maximo) {
+  const figura = el('figure')
+  const lista = el('ul', null, 'barras')
+  lista.append(...linhas.map((h) => {
+    const item = el('li')
+    const trilho = el('span', null, 'trilho')
+    const barra = el('span', null, `barra ${h.pesquisa ? 'visto' : 'pago'}`)
+    barra.style.width = `${(h.valor_unit / maximo) * 100}%`
+    trilho.append(barra)
+    // The bar color is not the only cue: screen readers get the type as text.
+    item.append(el('span', data(h.emitida_em)), trilho, el('span', brl(h.valor_unit)), el('span', h.pesquisa ? 'pesquisei' : 'paguei', 'so-leitor'))
+    return item
+  }))
+  figura.append(el('figcaption', nome), lista)
+  return figura
 }
 
 function mostrarProduto() {
   const p = produtos.find((x) => x.descricao === escolhido)
-  $('leitura').textContent = descrever(p.historico.at(-1))
-  $('grafico').replaceChildren(grafico(p.historico))
+  const maximo = Math.max(...p.historico.map((h) => h.valor_unit))
+  $('grafico').replaceChildren(...separarMercados(p.historico, digitados).map((m) => grafico(m, maximo)))
   $('dados').replaceChildren(...p.historico.toReversed().map((h) =>
     linha([data(h.emitida_em), brl(h.valor_unit), h.pesquisa ? 'pesquisei' : 'paguei', h.mercado])))
 }
@@ -74,7 +44,10 @@ export function desenharDashboard(novos) {
   }
   $('produto').replaceChildren(...produtos.map((p) => new Option(p.descricao, p.descricao, false, p.descricao === escolhido)))
 
-  const mudancas = evolucao(produtos)
+  // Names the user typed, from every product, so receipts group the same way everywhere.
+  digitados = [...new Set(produtos.flatMap((p) => p.historico.filter((h) => h.pesquisa).map((h) => h.mercado)))]
+
+  const mudancas = evolucao(produtos, digitados)
   $('sem-mudancas').hidden = mudancas.length > 0
   $('mudancas').replaceChildren(...mudancas.map((c) => {
     const botao = el('button', c.descricao, 'link')
@@ -84,7 +57,7 @@ export function desenharDashboard(novos) {
       $('produto').scrollIntoView({ behavior: 'smooth' })
     }
     const nome = el('td')
-    nome.append(botao)
+    nome.append(botao, el('small', c.mercado))
     const [texto, classe] = c.variacao > 0 ? [`▲ ${pct(c.variacao)}`, 'subiu'] : c.variacao < 0 ? [`▼ ${pct(c.variacao)}`, 'caiu'] : ['igual', '']
     const variacao = el('td')
     variacao.append(el('strong', texto, classe))
@@ -99,4 +72,3 @@ $('produto').onchange = () => {
   escolhido = $('produto').value
   mostrarProduto()
 }
-window.addEventListener('resize', () => desenharDashboard())

@@ -17,20 +17,23 @@ summary { cursor: pointer; }
 #msg:empty { display: none; }
 #msg { padding: .5rem; border: 1px solid; border-radius: .25rem; }
 
-:root { --pago: #257de0; --visto: #f47230; --fundo: Canvas; }
+:root { --pago: #257de0; --visto: #f47230; }
 @media (prefers-color-scheme: dark) { :root { --pago: #338ced; --visto: #e76624; } }
 nav { display: flex; gap: .5rem; border-bottom: 1px solid #8884; padding-bottom: .5rem; }
 nav button { flex: 1; margin: 0; }
 nav button[aria-pressed="true"] { font-weight: bold; border-bottom: 3px solid var(--pago); }
-svg { display: block; overflow: visible; }
-svg text { fill: currentColor; font-size: 11px; opacity: .75; }
-.grade { stroke: #8884; }
-.serie { fill: none; stroke: var(--pago); stroke-width: 2; }
-circle.pago, circle.visto { stroke: var(--fundo); stroke-width: 2; }
-circle.pago { fill: var(--pago); }
-circle.visto { fill: var(--visto); }
+figure { margin: 1rem 0; }
+figcaption { font-weight: bold; margin-bottom: .25rem; }
+.barras { list-style: none; margin: 0; padding: 0; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.barras li { display: grid; grid-template-columns: 5.5rem 1fr 4.5rem; gap: .5rem; align-items: center; margin: .35rem 0; }
+.barras li > span:nth-child(3) { text-align: right; }
+.trilho { display: block; }
+.barra { display: block; height: .9rem; border-radius: 0 4px 4px 0; }
+.barra.pago { background: var(--pago); }
+.barra.visto { background: var(--visto); }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+small { display: block; opacity: .75; }
 .chave { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-left: .75rem; }
 .chave.pago { background: var(--pago); margin-left: 0; }
 .chave.visto { background: var(--visto); }
-#leitura { min-height: 1.5em; font-weight: bold; }
 button.link { background: none; border: 0; padding: 0; margin: 0; text-align: left; text-decoration: underline; color: inherit; }

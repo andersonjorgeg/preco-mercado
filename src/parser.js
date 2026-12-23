@@ -93,14 +93,35 @@ export function agruparPrecos(linhas) {
     .sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'))
 }
 
-// Change from the first price paid to the latest price known (paid or seen), biggest first.
-export function evolucao(produtos) {
+const simples = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+
+// Market name shown in the dashboard: the receipt says "CASAS GUANABARA COMESTIVEIS LTDA-FL06" and the
+// user types "Guanabara", so a typed name found as whole words in another one wins.
+export function nomeMercado(nome, digitados) {
+  const achado = digitados.find((d) => ` ${simples(nome).replace(/[^a-z0-9]+/g, ' ')} `.includes(` ${simples(d)} `))
+  if (achado) return achado.trim()
+  return nome.replace(/(\s+COMESTIVEIS)?\s+(LTDA|EIRELI|S\/?\.?A\.?(?=\s|-|$)).*$/i, '').trim()
+}
+
+export function separarMercados(historico, digitados) {
+  const mercados = new Map()
+  for (const h of historico) {
+    const nome = nomeMercado(h.mercado, digitados)
+    const chave = simples(nome)
+    if (!mercados.has(chave)) mercados.set(chave, { nome, linhas: [] })
+    mercados.get(chave).linhas.push(h)
+  }
+  return [...mercados.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+
+// Change from the first to the latest price of each product inside one market, biggest first.
+export function evolucao(produtos, digitados) {
   return produtos
-    .flatMap(({ descricao, historico }) => {
-      const primeiro = historico.find((h) => !h.pesquisa)
-      const ultimo = historico.at(-1)
+    .flatMap(({ descricao, historico }) => separarMercados(historico, digitados).flatMap(({ nome, linhas }) => {
+      const primeiro = linhas[0]
+      const ultimo = linhas.at(-1)
       if (Date.parse(ultimo.emitida_em) <= Date.parse(primeiro.emitida_em)) return []
-      return [{ descricao, primeiro, ultimo, variacao: (ultimo.valor_unit / primeiro.valor_unit - 1) * 100 }]
-    })
+      return [{ descricao, mercado: nome, primeiro, ultimo, variacao: (ultimo.valor_unit / primeiro.valor_unit - 1) * 100 }]
+    }))
     .sort((a, b) => Math.abs(b.variacao) - Math.abs(a.variacao))
 }

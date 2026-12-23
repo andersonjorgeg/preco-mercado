@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseNota, agruparPrecos, lerPreco, evolucao } from '../src/parser.js'
+import { parseNota, agruparPrecos, lerPreco, evolucao, nomeMercado } from '../src/parser.js'
 
 const nota = `NFC-e
 MERCADO EXEMPLO LTDA
@@ -71,12 +71,20 @@ test('reads typed prices', () => {
   assert.ok(Number.isNaN(lerPreco('0')))
 })
 
-test('ranks price changes over time', () => {
-  const l = (descricao, emitida_em, valor_unit, extra) => ({ descricao, mercado: 'G', emitida_em, valor_unit, ...extra })
+test('groups the receipt name with the typed market name', () => {
+  const nota = 'CASAS GUANABARA COMESTIVEIS LTDA-FL06'
+  assert.equal(nomeMercado(nota, ['guanabara ']), 'guanabara')
+  assert.equal(nomeMercado(nota, []), 'CASAS GUANABARA')
+  assert.equal(nomeMercado('SUPERMERCADOS MUNDIAL LTDA', ['Guanabara']), 'SUPERMERCADOS MUNDIAL')
+  assert.equal(nomeMercado('Extrabom', ['Extra']), 'Extrabom')
+})
+
+test('ranks price changes inside each market', () => {
+  const l = (descricao, emitida_em, valor_unit, extra) => ({ descricao, mercado: 'MERCADO G LTDA', emitida_em, valor_unit, ...extra })
   const r = evolucao(agruparPrecos([
     l('A', '2026-01-01', 10), l('A', '2026-02-01', 11),
-    l('B', '2026-01-01', 10), l('B', '2026-02-01', 7, { pesquisa: true }),
-    l('C', '2026-01-01', 5),
-  ]))
-  assert.deepEqual(r.map((c) => [c.descricao, Math.round(c.variacao)]), [['B', -30], ['A', 10]])
+    l('A', '2026-03-01', 2, { pesquisa: true, mercado: 'Outro' }), // other market: not compared
+    l('B', '2026-01-01', 10), l('B', '2026-02-01', 7, { pesquisa: true, mercado: 'G' }),
+  ]), ['Outro', 'G'])
+  assert.deepEqual(r.map((c) => [c.descricao, c.mercado, Math.round(c.variacao)]), [['B', 'G', -30], ['A', 'G', 10]])
 })
