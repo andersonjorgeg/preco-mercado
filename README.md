@@ -31,4 +31,5 @@ npm test
 ## Limites
 
 - Produtos são agrupados pela descrição exata da nota; mercados diferentes costumam escrever nomes diferentes.
+- Em cada produto você pode lançar o preço que viu num mercado antes de comprar; ele é comparado com o último preço pago.
 - Para apagar uma compra, use o **Table Editor** do Supabase (tabela `compras`; os itens saem junto).

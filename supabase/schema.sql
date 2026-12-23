@@ -52,3 +52,17 @@ begin
 
   return novo;
 end $$;
+
+-- Prices the user looked up before shopping.
+create table pesquisas (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  descricao text not null,
+  mercado text not null check (btrim(mercado) <> ''),
+  valor_unit numeric(12,2) not null check (valor_unit > 0),
+  data date not null
+);
+alter table pesquisas enable row level security;
+create policy "own pesquisas" on pesquisas for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on pesquisas to authenticated;

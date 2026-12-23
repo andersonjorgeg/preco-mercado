@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { parseNota, agruparPrecos } from './parser.js'
+import { parseNota, agruparPrecos, lerPreco } from './parser.js'
 
 const $ = (id) => document.getElementById(id)
 const brl = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -29,22 +29,85 @@ const db = createClient(url, key)
 
 let nota = null
 let produtos = []
+let mercadoPesquisa = 'Guanabara'
+const abertos = new Set()
 
-async function carregar() {
+// Supabase caps each response (1000 rows by default): page until empty.
+async function buscarTudo(tabela, colunas) {
   const linhas = []
-  // Supabase caps each response (1000 rows by default): page until empty.
   for (;;) {
-    const { data: pagina, error } = await db
-      .from('itens')
-      .select('descricao, valor_unit, compras(mercado, emitida_em)')
-      .order('id')
-      .range(linhas.length, linhas.length + 999)
-    if (error) return avisar(`Erro ao carregar: ${error.message}`)
-    if (!pagina.length) break
+    const { data: pagina, error } = await db.from(tabela).select(colunas).order('id').range(linhas.length, linhas.length + 999)
+    if (error) throw error
+    if (!pagina.length) return linhas
     linhas.push(...pagina)
   }
-  produtos = agruparPrecos(linhas.map(({ compras, ...i }) => ({ ...i, ...compras })))
+}
+
+async function carregar() {
+  try {
+    const [itens, pesquisas] = await Promise.all([
+      buscarTudo('itens', 'descricao, valor_unit, compras(mercado, emitida_em)'),
+      buscarTudo('pesquisas', 'id, descricao, mercado, valor_unit, data'),
+    ])
+    produtos = agruparPrecos([
+      ...itens.map(({ compras, ...i }) => ({ ...i, ...compras })),
+      ...pesquisas.map(({ data, ...p }) => ({ ...p, pesquisa: true, emitida_em: `${data}T12:00:00-03:00` })),
+    ])
+  } catch (e) {
+    return avisar(`Erro ao carregar: ${e.message}`)
+  }
   listar()
+}
+
+const pct = (n) => `${Math.abs(n).toFixed(1).replace('.', ',')}%`
+const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
+
+function campo(rotulo, atributos) {
+  const l = el('label', rotulo)
+  l.append(Object.assign(el('input'), { required: true }, atributos))
+  return l
+}
+
+function formPesquisa(descricao) {
+  const f = el('form')
+  f.append(
+    campo('Preço que vi', { name: 'preco', inputMode: 'decimal', placeholder: '0,00' }),
+    campo('Mercado', { name: 'mercado', value: mercadoPesquisa }),
+    campo('Data', { name: 'data', type: 'date', value: hoje(), max: hoje() }),
+    el('button', 'Lançar preço'),
+  )
+  f.onsubmit = async (ev) => {
+    ev.preventDefault()
+    const { preco, mercado, data } = Object.fromEntries(new FormData(f))
+    const valor_unit = lerPreco(preco)
+    if (!valor_unit || !mercado.trim()) return avisar('Informe o mercado e um preço válido, como 3,99.')
+    const botao = f.querySelector('button')
+    botao.disabled = true
+    const { error } = await db.from('pesquisas').insert({ descricao, mercado: mercado.trim(), valor_unit, data })
+    botao.disabled = false
+    if (error) return avisar(`Erro ao lançar: ${error.message}`)
+    mercadoPesquisa = mercado.trim()
+    avisar('')
+    await carregar()
+  }
+  return f
+}
+
+function linhaHistorico(h, porKg) {
+  const tr = linha([data(h.emitida_em), h.mercado + (h.pesquisa ? ' (pesquisa)' : ''), brl(h.valor_unit) + porKg])
+  const acao = el('td')
+  if (h.pesquisa) {
+    const apagar = el('button', 'Apagar', 'sec')
+    apagar.onclick = async () => {
+      if (!confirm('Apagar este preço pesquisado?')) return
+      const { error } = await db.from('pesquisas').delete().eq('id', h.id)
+      if (error) return avisar(`Erro ao apagar: ${error.message}`)
+      await carregar()
+    }
+    acao.append(apagar)
+  }
+  tr.append(acao)
+  return tr
 }
 
 function listar() {
@@ -53,16 +116,25 @@ function listar() {
   $('vazio').textContent = achados.length ? '' : produtos.length ? 'Nenhum produto com esse nome.' : 'Nenhuma compra gravada ainda.'
   $('produtos').replaceChildren(...achados.map((p) => {
     const d = el('details')
-    const s = el('summary', `${p.descricao} — ${brl(p.atual)} `)
+    d.open = abertos.has(p.descricao)
+    d.ontoggle = () => abertos[d.open ? 'add' : 'delete'](p.descricao)
+    const s = el('summary', `${p.descricao} — paguei ${brl(p.atual)} `)
     if (p.variacao) {
       const subiu = p.variacao > 0
-      s.append(el('strong', `${subiu ? '▲' : '▼'} ${Math.abs(p.variacao).toFixed(1).replace('.', ',')}%`, subiu ? 'subiu' : 'caiu'))
+      s.append(el('strong', `${subiu ? '▲' : '▼'} ${pct(p.variacao)}`, subiu ? 'subiu' : 'caiu'))
+    }
+    for (const v of p.vistos) {
+      const [texto, classe] = v.diferenca > 0 ? [`${pct(v.diferenca)} mais caro`, 'subiu']
+        : v.diferenca < 0 ? [`${pct(v.diferenca)} mais barato`, 'caiu'] : ['mesmo preço', '']
+      const aviso = el('div', `${v.mercado} em ${data(v.emitida_em)}: ${brl(v.valor_unit)} · `)
+      aviso.append(el('strong', texto, classe))
+      s.append(aviso)
     }
     // The receipt's UN column says G for a 200g pack, so only weighed items ("ALHO kg") get a unit.
     const porKg = / kg$/i.test(p.descricao) ? ' / kg' : ''
     const tabela = el('table')
-    tabela.append(...p.historico.toReversed().map((h) => linha([data(h.emitida_em), h.mercado, brl(h.valor_unit) + porKg])))
-    d.append(s, el('p', `Menor preço: ${brl(p.menor)}`), tabela)
+    tabela.append(...p.historico.toReversed().map((h) => linhaHistorico(h, porKg)))
+    d.append(s, formPesquisa(p.descricao), el('p', `Menor preço pago: ${brl(p.menor)}`), tabela)
     return d
   }))
 }
@@ -118,6 +190,8 @@ db.auth.onAuthStateChange((_evento, sessao) => {
   $('login').hidden = !!id
   $('app').hidden = $('sair').hidden = !id
   produtos = []
+  abertos.clear()
+  listar()
   $('texto').value = ''
   $('texto').oninput()
   // Deferred: calling Supabase inside this callback can deadlock the auth lock.

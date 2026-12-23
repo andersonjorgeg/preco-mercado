@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseNota, agruparPrecos } from '../src/parser.js'
+import { parseNota, agruparPrecos, lerPreco } from '../src/parser.js'
 
 const nota = `NFC-e
 MERCADO EXEMPLO LTDA
@@ -46,4 +46,27 @@ test('compares against the previous receipt', () => {
   assert.equal(Math.round(p.variacao), 20)
   assert.equal(p.atual, 12)
   assert.equal(p.menor, 10)
+})
+
+test('compares prices seen at markets with the last price paid', () => {
+  const l = (emitida_em, valor_unit, extra) => ({ descricao: 'ALHO', mercado: 'Guanabara', emitida_em, valor_unit, ...extra })
+  const [p] = agruparPrecos([
+    l('2026-01-10', 10),
+    l('2026-01-05', 7, { pesquisa: true }), // before the purchase: history only
+    l('2026-01-20', 9, { pesquisa: true }),
+    l('2026-01-21', 8, { pesquisa: true }),
+    l('2026-01-21', 12, { pesquisa: true, mercado: 'Outro' }),
+  ])
+  assert.equal(p.atual, 10)
+  assert.equal(p.menor, 10)
+  assert.equal(p.variacao, null)
+  assert.deepEqual(p.vistos.map((v) => [v.mercado, Math.round(v.diferenca)]), [['Guanabara', -20], ['Outro', 20]])
+})
+
+test('reads typed prices', () => {
+  assert.equal(lerPreco('R$ 3,99'), 3.99)
+  assert.equal(lerPreco('3.99'), 3.99)
+  assert.equal(lerPreco('1.234,50'), 1234.5)
+  assert.ok(Number.isNaN(lerPreco('abc')))
+  assert.ok(Number.isNaN(lerPreco('0')))
 })

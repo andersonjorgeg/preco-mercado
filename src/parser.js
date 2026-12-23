@@ -50,7 +50,14 @@ export function parseNota(texto) {
   }
 }
 
-// One entry per product description, history oldest first.
+// "3,99", "3.99" or "1.234,56" typed by hand; NaN when it isn't a positive price.
+export function lerPreco(texto) {
+  const t = texto.replace(/R\$|\s/g, '')
+  const n = t.includes(',') ? num(t) : Number(t)
+  return n > 0 ? n : NaN
+}
+
+// One entry per product description, history oldest first. Lines with `pesquisa` are prices the user saw, not paid.
 export function agruparPrecos(linhas) {
   const produtos = new Map()
   for (const l of linhas) {
@@ -58,19 +65,30 @@ export function agruparPrecos(linhas) {
     if (lista) lista.push(l)
     else produtos.set(l.descricao, [l])
   }
+  const dia = (l) => l.emitida_em.slice(0, 10)
   return [...produtos]
-    .map(([descricao, historico]) => {
+    .flatMap(([descricao, historico]) => {
       historico.sort((a, b) => Date.parse(a.emitida_em) - Date.parse(b.emitida_em))
-      const atual = historico.at(-1)
+      const compras = historico.filter((h) => !h.pesquisa)
+      const ultima = compras.at(-1)
+      if (!ultima) return []
       // Previous purchase, not another line of the same receipt.
-      const anterior = historico.findLast((h) => h.emitida_em !== atual.emitida_em)
-      return {
+      const anterior = compras.findLast((h) => h.emitida_em !== ultima.emitida_em)
+      const comparar = (l) => (l.valor_unit / ultima.valor_unit - 1) * 100
+      // Latest price seen in each market since the last purchase.
+      // shortcut: compares calendar days as stored (receipts are in Brazil time).
+      const vistos = new Map()
+      for (const h of historico) {
+        if (h.pesquisa && dia(h) >= dia(ultima)) vistos.set(h.mercado.toLowerCase(), { ...h, diferenca: comparar(h) })
+      }
+      return [{
         descricao,
         historico,
-        atual: atual.valor_unit,
-        menor: Math.min(...historico.map((h) => h.valor_unit)),
-        variacao: anterior ? (atual.valor_unit / anterior.valor_unit - 1) * 100 : null,
-      }
+        atual: ultima.valor_unit,
+        menor: Math.min(...compras.map((h) => h.valor_unit)),
+        variacao: anterior ? (ultima.valor_unit / anterior.valor_unit - 1) * 100 : null,
+        vistos: [...vistos.values()],
+      }]
     })
     .sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'))
 }
