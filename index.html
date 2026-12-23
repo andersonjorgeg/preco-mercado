@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Preço de Mercado</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Preço de Mercado</h1>
+      <button id="sair" class="sec" hidden>Sair</button>
+    </header>
+    <p id="msg" role="status"></p>
+
+    <form id="login" hidden>
+      <label>E-mail <input name="email" type="email" autocomplete="username" required></label>
+      <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+      <button>Entrar</button>
+    </form>
+
+    <div id="app" hidden>
+      <section>
+        <h2>Nova nota</h2>
+        <label for="texto">Cole aqui o texto da NFC-e</label>
+        <textarea id="texto" rows="8"></textarea>
+        <button id="ler">Ler nota</button>
+        <div id="previa" hidden>
+          <p id="resumo"></p>
+          <div class="rolagem"><table>
+            <thead><tr><th>Produto</th><th>Qtde.</th><th>Unit.</th><th>Total</th></tr></thead>
+            <tbody id="itens"></tbody>
+          </table></div>
+          <button id="gravar">Gravar compra</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Preços</h2>
+        <label for="busca">Buscar produto</label>
+        <input id="busca" type="search">
+        <p id="vazio"></p>
+        <div id="produtos"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

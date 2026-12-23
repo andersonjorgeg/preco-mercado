@@ -1,0 +1,49 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { parseNota, agruparPrecos } from '../src/parser.js'
+
+const nota = `NFC-e
+MERCADO EXEMPLO LTDA
+CNPJ: 00.000.000/0001-00
+RUA A , 1 , , CENTRO , ITAGUAI , RJ
+FILE COXA 1kg (Código: 2198057 )
+Qtde.:2  UN: KG  Vl. Unit.:   12,98 \tVl. Total
+25,96
+ALHO kg (Código: 26192 )
+Qtde.:0,283  UN: kg  Vl. Unit.:   19,98 \tVl. Total
+5,65
+TV (Código: 1 )
+Qtde.:1  UN: UN  Vl. Unit.:   1.010,00 \tVl. Total
+1.010,00
+Valor total R$:1.041,61
+Descontos R$:1,00
+Número: 1 Série: 1 Emissão: 30/11/2026 17:27:49-03:00 - Via Consumidor 2
+Chave de acesso:
+1111 1111 1111 1111 1111 1111 1111 1111 1111 1111 1111
+CPF: 000.000.000-00
+`
+
+test('parses receipt without personal data', () => {
+  const r = parseNota(nota.replace(/\n/g, '\r\n'))
+  assert.equal(r.mercado, 'MERCADO EXEMPLO LTDA')
+  assert.equal(r.emitida_em, '2026-11-30T17:27:49-03:00')
+  assert.equal(r.chave, '1'.repeat(44))
+  assert.equal(r.total, 1041.61)
+  assert.equal(r.descontos, 1)
+  assert.equal(r.itens.length, 3)
+  assert.deepEqual(r.itens[1], { descricao: 'ALHO kg', codigo: '26192', quantidade: 0.283, unidade: 'KG', valor_unit: 19.98, valor_total: 5.65 })
+  assert.ok(!JSON.stringify(r).includes('000.000.000-00'))
+})
+
+test('rejects a partial paste', () => {
+  assert.throws(() => parseNota(nota.replace(/ALHO[\s\S]*?5,65\n/, '')), /Confira se copiou tudo/)
+  assert.throws(() => parseNota('oi'), /Nenhum item/)
+})
+
+test('compares against the previous receipt', () => {
+  const h = (emitida_em, valor_unit) => ({ descricao: 'ALHO', emitida_em, valor_unit })
+  const [p] = agruparPrecos([h('2026-02-01', 12), h('2026-01-01', 10), h('2026-02-01', 12)])
+  assert.equal(Math.round(p.variacao), 20)
+  assert.equal(p.atual, 12)
+  assert.equal(p.menor, 10)
+})
