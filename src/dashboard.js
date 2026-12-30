@@ -1,4 +1,4 @@
-import { evolucao, separarMercados, resumoPesquisas } from './parser.js'
+import { evolucao, separarMercados, resumoPesquisas, compararMeses, mesDe } from './parser.js'
 import { $, brl, data, pct, el, linha } from './dom.js'
 
 let produtos = []
@@ -16,6 +16,70 @@ function barra(rotulo, valor, maximo, tipo) {
 }
 
 const variacaoEm = (n) => n > 0 ? el('strong', `▲ ${pct(n)}`, 'subiu') : n < 0 ? el('strong', `▼ ${pct(n)}`, 'caiu') : el('strong', 'igual')
+
+const nomeMes = (mes) => new Date(`${mes}-15T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('.', '').replace(' de ', '/')
+
+function par(antes, depois, mesAntes, mesDepois) {
+  const lista = el('ul', null, 'barras')
+  const maximo = Math.max(antes, depois)
+  lista.append(barra(nomeMes(mesAntes), antes, maximo, 'pago antes'), barra(nomeMes(mesDepois), depois, maximo, 'pago'))
+  return lista
+}
+
+function produtoComparado(i, mesAntes, mesDepois) {
+  const bloco = el('div')
+  const titulo = el('p', `${i.descricao} `, 'produto')
+  titulo.append(variacaoEm(i.diferenca))
+  bloco.append(titulo, par(i.antes, i.depois, mesAntes, mesDepois))
+  return bloco
+}
+
+function mostrarComparacao() {
+  const [antes, depois] = [$('mes-antes').value, $('mes-depois').value]
+  if (antes === depois) return $('comparacao').replaceChildren(el('p', 'Escolha dois meses diferentes.'))
+  const r = compararMeses(produtos, antes, depois)
+  const partes = []
+
+  partes.push(el('h3', 'Total das compras'), par(r.total.antes, r.total.depois, antes, depois))
+
+  if (r.itens.length) {
+    const dif = Math.round((r.cesta.depois - r.cesta.antes) * 100) / 100
+    const frase = el('p', `O que você comprou nos dois meses (${r.itens.length} produtos), nas quantidades de ${nomeMes(depois)}, ficou ${dif ? `${brl(Math.abs(dif))} mais ${dif > 0 ? 'caro' : 'barato'} ` : 'no mesmo valor '}`)
+    frase.append(variacaoEm((r.cesta.depois / r.cesta.antes - 1) * 100))
+    partes.push(el('h3', 'Os mesmos produtos'), frase, par(r.cesta.antes, r.cesta.depois, antes, depois))
+  } else {
+    partes.push(el('p', 'Nenhum produto aparece nos dois meses.'))
+  }
+
+  const grupos = [
+    ['Subiram', r.itens.filter((i) => i.diferenca > 0)],
+    ['Baixaram', r.itens.filter((i) => i.diferenca < 0).reverse()],
+    ['Sem mudança', r.itens.filter((i) => i.diferenca === 0)],
+  ]
+  for (const [nome, itens] of grupos) {
+    if (!itens.length) continue
+    const d = el('details')
+    d.open = nome === 'Subiram'
+    d.append(el('summary', `${nome} (${itens.length})`), ...itens.map((i) => produtoComparado(i, antes, depois)))
+    partes.push(d)
+  }
+  partes.push(el('p', `Fora da comparação: ${r.soAntes} produtos só em ${nomeMes(antes)} e ${r.soDepois} só em ${nomeMes(depois)}. Preços antes dos descontos.`, 'nota'))
+  $('comparacao').replaceChildren(...partes)
+}
+
+function prepararComparacao() {
+  const meses = [...new Set(produtos.flatMap((p) => p.historico.filter((h) => !h.pesquisa).map((h) => mesDe(h.emitida_em))))].sort()
+  const suficientes = meses.length > 1
+  $('um-mes').hidden = suficientes
+  $('dois-meses').hidden = !suficientes
+  if (!suficientes) return
+  // Keep the user's choice across redraws; default to the two latest months.
+  for (const [id, padrao] of [['mes-antes', meses.at(-2)], ['mes-depois', meses.at(-1)]]) {
+    const atual = meses.includes($(id).value) ? $(id).value : padrao
+    $(id).replaceChildren(...meses.map((m) => new Option(nomeMes(m), m, false, m === atual)))
+  }
+  mostrarComparacao()
+}
 
 // Each product has its own scale here: the point is paid against seen, not product against product.
 function resumo({ nome, itens, pago, visto }) {
@@ -72,6 +136,8 @@ export function desenharDashboard(novos) {
   // Names the user typed, from every product, so receipts group the same way everywhere.
   digitados = [...new Set(produtos.flatMap((p) => p.historico.filter((h) => h.pesquisa).map((h) => h.mercado)))]
 
+  prepararComparacao()
+
   const pesquisados = resumoPesquisas(produtos, digitados)
   $('sem-pesquisas').hidden = pesquisados.length > 0
   $('resumo-pesquisas').replaceChildren(...pesquisados.map(resumo))
@@ -96,6 +162,7 @@ export function desenharDashboard(novos) {
   mostrarProduto()
 }
 
+$('mes-antes').onchange = $('mes-depois').onchange = mostrarComparacao
 $('produto').onchange = () => {
   escolhido = $('produto').value
   mostrarProduto()

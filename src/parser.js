@@ -142,3 +142,41 @@ export function resumoPesquisas(produtos, digitados) {
     visto: linhas.reduce((s, l) => s + Math.round(l.valor_unit * 100), 0) / 100,
   }))
 }
+
+// "2026-12" in Brazil time: a purchase late on the 31st is still that month.
+export const mesDe = (s) => new Date(s).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7)
+
+// Paid prices of two months. A product's price in a month is what was spent on it divided by the quantity.
+export function compararMeses(produtos, antes, depois) {
+  const cents = (n) => Math.round(n * 100)
+  const total = { antes: 0, depois: 0 }
+  const itens = []
+  let soAntes = 0
+  let soDepois = 0
+  for (const { descricao, historico } of produtos) {
+    const [a, d] = [antes, depois].map((mes) => {
+      const linhas = historico.filter((h) => !h.pesquisa && mesDe(h.emitida_em) === mes)
+      if (!linhas.length) return null
+      const gasto = linhas.reduce((s, l) => s + cents(l.valor_total), 0)
+      const quantidade = linhas.reduce((s, l) => s + l.quantidade, 0)
+      return { gasto, quantidade, preco: cents(gasto / 100 / quantidade) / 100 }
+    })
+    total.antes += a?.gasto ?? 0
+    total.depois += d?.gasto ?? 0
+    if (a && d) itens.push({ descricao, antes: a.preco, depois: d.preco, quantidade: d.quantidade, gasto: d.gasto, diferenca: (d.preco / a.preco - 1) * 100 })
+    else if (a) soAntes++
+    else if (d) soDepois++
+  }
+  // The later month's quantities at both months' prices, so buying more or less doesn't count as a price change.
+  const cesta = {
+    antes: itens.reduce((s, i) => s + cents(i.antes * i.quantidade), 0) / 100,
+    depois: itens.reduce((s, i) => s + i.gasto, 0) / 100,
+  }
+  return {
+    total: { antes: total.antes / 100, depois: total.depois / 100 },
+    cesta,
+    itens: itens.sort((a, b) => b.diferenca - a.diferenca),
+    soAntes,
+    soDepois,
+  }
+}

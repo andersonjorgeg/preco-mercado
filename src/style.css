@@ -25,7 +25,7 @@ nav button[aria-pressed="true"] { font-weight: bold; border-bottom: 3px solid va
 figure { margin: 1rem 0; }
 figcaption { font-weight: bold; margin-bottom: .25rem; }
 .barras { list-style: none; margin: 0; padding: 0; font-size: .85rem; font-variant-numeric: tabular-nums; }
-.barras li { display: grid; grid-template-columns: 5.5rem 1fr 4.5rem; gap: .5rem; align-items: center; margin: .35rem 0; }
+.barras li { display: grid; grid-template-columns: 5.5rem 1fr 5.5rem; gap: .5rem; align-items: center; margin: .35rem 0; }
 .barras li > span:nth-child(3) { text-align: right; }
 .trilho { display: block; }
 .barra { display: block; height: .9rem; border-radius: 0 4px 4px 0; }
@@ -38,3 +38,7 @@ small { display: block; opacity: .75; }
 .chave.pago { background: var(--pago); margin-left: 0; }
 .chave.visto { background: var(--visto); }
 button.link { background: none; border: 0; padding: 0; margin: 0; text-align: left; text-decoration: underline; color: inherit; }
+.meses { display: flex; gap: .5rem; }
+.meses label { flex: 1; }
+.barra.antes { opacity: .5; }
+.nota { font-size: .85rem; opacity: .75; }

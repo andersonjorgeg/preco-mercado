@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseNota, agruparPrecos, lerPreco, evolucao, nomeMercado, resumoPesquisas } from '../src/parser.js'
+import { parseNota, agruparPrecos, lerPreco, evolucao, nomeMercado, resumoPesquisas, compararMeses, mesDe } from '../src/parser.js'
 
 const nota = `NFC-e
 MERCADO EXEMPLO LTDA
@@ -103,4 +103,20 @@ test('sums what was seen against what was paid, per market', () => {
     l('B', '2026-01-01', 5), l('B', '2026-02-01', 4, { pesquisa: true }),
   ]), ['M'])
   assert.deepEqual([m.nome, m.pago, m.visto, m.itens.map((i) => i.descricao)], ['M', 15, 16, ['A', 'B']])
+})
+
+test('compares two months at the later quantities', () => {
+  const l = (descricao, emitida_em, quantidade, valor_unit, extra) =>
+    ({ descricao, mercado: 'M', emitida_em, quantidade, valor_unit, valor_total: quantidade * valor_unit, ...extra })
+  const r = compararMeses(agruparPrecos([
+    l('A', '2026-11-30T20:00:00Z', 1, 10), l('A', '2026-12-29T20:00:00Z', 3, 12),
+    l('A', '2026-12-29T12:00:00-03:00', 1, 99, { pesquisa: true }),
+    l('B', '2026-11-30T20:00:00Z', 2, 5), l('B', '2026-12-29T20:00:00Z', 1, 4),
+    l('C', '2026-11-30T20:00:00Z', 1, 7),
+  ]), '2026-11', '2026-12')
+  assert.deepEqual(r.total, { antes: 27, depois: 40 })
+  assert.deepEqual(r.cesta, { antes: 35, depois: 40 })
+  assert.deepEqual(r.itens.map((i) => [i.descricao, Math.round(i.diferenca)]), [['A', 20], ['B', -20]])
+  assert.deepEqual([r.soAntes, r.soDepois], [1, 0])
+  assert.equal(mesDe('2027-01-01T01:00:00+00:00'), '2026-12')
 })
