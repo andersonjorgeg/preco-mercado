@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { parseNota, agruparPrecos, lerPreco, nomeMercado } from './parser.js'
 import { $, brl, data, pct, el, linha } from './dom.js'
-import { desenharDashboard } from './dashboard.js'
+import { desenharDashboard, desenharResumo } from './dashboard.js'
 
 const avisar = (texto) => { $('msg').textContent = texto }
 
@@ -43,6 +43,7 @@ async function carregar() {
     return avisar(`Erro ao carregar: ${e.message}`)
   }
   listar()
+  desenharResumo(produtos)
   desenharDashboard(produtos)
 }
 
@@ -130,13 +131,14 @@ function listar() {
 $('busca').oninput = listar
 
 function abrirAba(aba) {
-  for (const nome of ['compras', 'dashboard']) {
+  for (const nome of ['compras', 'pesquisa', 'dashboard']) {
     $(nome).hidden = nome !== aba
     $(`aba-${nome}`).setAttribute('aria-pressed', nome === aba)
   }
   desenharDashboard()
 }
 $('aba-compras').onclick = () => abrirAba('compras')
+$('aba-pesquisa').onclick = () => abrirAba('pesquisa')
 $('aba-dashboard').onclick = () => abrirAba('dashboard')
 
 $('texto').oninput = () => {
@@ -190,6 +192,7 @@ db.auth.onAuthStateChange((_evento, sessao) => {
   produtos = []
   abertos.clear()
   listar()
+  desenharResumo(produtos)
   desenharDashboard(produtos)
   abrirAba('compras')
   $('texto').value = ''

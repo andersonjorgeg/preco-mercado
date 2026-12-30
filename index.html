@@ -32,6 +32,7 @@
     <div id="app" hidden>
       <nav aria-label="Abas">
         <button id="aba-compras" aria-pressed="true">Compras</button>
+        <button id="aba-pesquisa" aria-pressed="false">Pesquisa</button>
         <button id="aba-dashboard" aria-pressed="false">Dashboard</button>
       </nav>
 
@@ -51,8 +52,18 @@
         </div>
       </section>
 
+      </div>
+
+      <div id="pesquisa" hidden>
+          <section>
+            <h2>Pesquisa × o que paguei</h2>
+          <p class="legenda"><span class="chave pago"></span> Paguei <span class="chave visto"></span> Pesquisei</p>
+            <p id="sem-pesquisas">Nenhum preço pesquisado desde a última compra.</p>
+            <div id="resumo-pesquisas"></div>
+          </section>
       <section>
-        <h2>Preços</h2>
+        <h2>Lançar preço</h2>
+        <p class="nota">Busque o produto, toque nele e digite o preço que viu.</p>
         <label for="busca">Buscar produto</label>
         <input id="busca" type="search">
         <p id="vazio"></p>
@@ -74,16 +85,11 @@
               <div id="comparacao"></div>
             </div>
           </section>
-          <p class="legenda"><span class="chave pago"></span> Paguei <span class="chave visto"></span> Pesquisei</p>
-          <section>
-            <h2>Pesquisa × o que paguei</h2>
-            <p id="sem-pesquisas">Nenhum preço pesquisado desde a última compra.</p>
-            <div id="resumo-pesquisas"></div>
-          </section>
           <section>
             <h2>Evolução do preço</h2>
             <label for="produto">Produto</label>
             <select id="produto"></select>
+            <p class="legenda"><span class="chave pago"></span> Paguei <span class="chave visto"></span> Pesquisei</p>
             <div id="grafico"></div>
             <div class="rolagem"><table>
               <thead><tr><th>Data</th><th>Preço</th><th>Tipo</th><th>Mercado</th></tr></thead>

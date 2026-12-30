@@ -94,20 +94,42 @@ function prepararComparacao() {
 }
 
 // Each product has its own scale here: the point is paid against seen, not product against product.
+// Collapsed by market so the tab stays short.
 function resumo({ nome, itens, pago, visto }) {
-  const figura = el('figure')
-  const total = el('p', `${itens.length} ${itens.length > 1 ? 'produtos' : 'produto'}, 1 de cada: paguei ${brl(pago)}, pesquisei ${brl(visto)} `)
-  total.append(variacaoEm((visto / pago - 1) * 100))
-  figura.append(el('figcaption', nome), total)
+  const bloco = el('details')
+  const titulo = el('summary', null, 'item')
+  const preco = el('span', brl(visto), 'preco')
+  preco.append(variacaoEm((visto / pago - 1) * 100))
+  const quem = el('span', nome, 'nome')
+  quem.append(el('small', `${itens.length} ${itens.length > 1 ? 'produtos' : 'produto'}, 1 de cada · paguei ${brl(pago)}`))
+  titulo.append(quem, preco)
+  bloco.append(titulo)
   for (const i of itens) {
-    const titulo = el('p', `${i.descricao} `, 'produto')
-    titulo.append(variacaoEm(i.diferenca))
+    const produto = el('p', `${i.descricao} `, 'produto')
+    produto.append(variacaoEm(i.diferenca))
     const lista = el('ul', null, 'barras')
     const maximo = Math.max(i.pago, i.valor_unit)
     lista.append(barra('paguei', i.pago, maximo, 'pago'), barra(data(i.emitida_em), i.valor_unit, maximo, 'visto'))
-    figura.append(titulo, lista)
+    bloco.append(produto, lista)
   }
-  return figura
+  return bloco
+}
+
+// Names the user typed, from every product, so receipts group the same way everywhere.
+const nomesDigitados = () => [...new Set(produtos.flatMap((p) => p.historico.filter((h) => h.pesquisa).map((h) => h.mercado)))]
+
+export function desenharResumo(novos) {
+  produtos = novos
+  const pesquisados = resumoPesquisas(produtos, nomesDigitados())
+  $('sem-pesquisas').hidden = pesquisados.length > 0
+  // Redraws keep the markets the user had open.
+  const abertos = new Set([...$('resumo-pesquisas').querySelectorAll('details[open]')].map((d) => d.dataset.mercado))
+  $('resumo-pesquisas').replaceChildren(...pesquisados.map((m) => {
+    const bloco = resumo(m)
+    bloco.dataset.mercado = m.nome
+    bloco.open = abertos.has(m.nome)
+    return bloco
+  }))
 }
 
 // One horizontal bar chart per market, oldest first, all on the same zero-based scale.
@@ -145,14 +167,8 @@ export function desenharDashboard(novos) {
   }
   $('produto').replaceChildren(...produtos.map((p) => new Option(p.descricao, p.descricao, false, p.descricao === escolhido)))
 
-  // Names the user typed, from every product, so receipts group the same way everywhere.
-  digitados = [...new Set(produtos.flatMap((p) => p.historico.filter((h) => h.pesquisa).map((h) => h.mercado)))]
-
+  digitados = nomesDigitados()
   prepararComparacao()
-
-  const pesquisados = resumoPesquisas(produtos, digitados)
-  $('sem-pesquisas').hidden = pesquisados.length > 0
-  $('resumo-pesquisas').replaceChildren(...pesquisados.map(resumo))
 
   const mudancas = evolucao(produtos, digitados).filter((c) => c.variacao)
   $('sem-mudancas').hidden = mudancas.length > 0
