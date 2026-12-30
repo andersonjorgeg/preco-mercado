@@ -1,4 +1,4 @@
-import { evolucao, separarMercados, resumoPesquisas, compararMeses, mesDe } from './parser.js'
+import { evolucao, separarMercados, resumoPesquisas, compararMeses, mesDe, nomeMercado } from './parser.js'
 import { $, brl, data, pct, el, linha } from './dom.js'
 
 let produtos = []
@@ -15,7 +15,7 @@ function barra(rotulo, valor, maximo, tipo) {
   return item
 }
 
-const variacaoEm = (n) => n > 0 ? el('strong', `▲ ${pct(n)}`, 'subiu') : n < 0 ? el('strong', `▼ ${pct(n)}`, 'caiu') : el('strong', 'igual')
+const variacaoEm = (n) => n > 0 ? el('strong', `▲ ${pct(n)}`, 'subiu') : n < 0 ? el('strong', `▼ ${pct(n)}`, 'caiu') : el('strong', 'igual', 'igual')
 
 const nomeMes = (mes) => new Date(`${mes}-15T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('.', '').replace(' de ', '/')
 
@@ -40,16 +40,28 @@ function mostrarComparacao() {
   const r = compararMeses(produtos, antes, depois)
   const partes = []
 
-  partes.push(el('h3', 'Total das compras'), par(r.total.antes, r.total.depois, antes, depois))
-
   if (r.itens.length) {
+    const variacao = (r.cesta.depois / r.cesta.antes - 1) * 100
     const dif = Math.round((r.cesta.depois - r.cesta.antes) * 100) / 100
-    const frase = el('p', `O que você comprou nos dois meses (${r.itens.length} produtos), nas quantidades de ${nomeMes(depois)}, ficou ${dif ? `${brl(Math.abs(dif))} mais ${dif > 0 ? 'caro' : 'barato'} ` : 'no mesmo valor '}`)
-    frase.append(variacaoEm((r.cesta.depois / r.cesta.antes - 1) * 100))
-    partes.push(el('h3', 'Os mesmos produtos'), frase, par(r.cesta.antes, r.cesta.depois, antes, depois))
+    const destaque = el('div', null, 'destaque')
+    destaque.append(
+      el('span', `Seus preços de ${nomeMes(antes)} para ${nomeMes(depois)}`),
+      el('b', dif ? `${dif > 0 ? '▲' : '▼'} ${pct(variacao)}` : 'Iguais'),
+      el('span', dif ? `${brl(Math.abs(dif))} mais ${dif > 0 ? 'caro' : 'barato'} nos ${r.itens.length} produtos comprados nos dois meses` : `${r.itens.length} produtos comprados nos dois meses`),
+    )
+    partes.push(destaque, el('h3', 'Os mesmos produtos'), par(r.cesta.antes, r.cesta.depois, antes, depois),
+      el('p', `Nas quantidades de ${nomeMes(depois)}.`, 'nota'))
   } else {
     partes.push(el('p', 'Nenhum produto aparece nos dois meses.'))
   }
+
+  const totais = el('div', null, 'totais')
+  for (const [mes, valor] of [[antes, r.total.antes], [depois, r.total.depois]]) {
+    const bloco = el('div', null, 'total')
+    bloco.append(el('span', nomeMes(mes)), el('b', brl(valor)))
+    totais.append(bloco)
+  }
+  partes.push(el('h3', 'Total das compras'), totais)
 
   const grupos = [
     ['Subiram', r.itens.filter((i) => i.diferenca > 0)],
@@ -117,7 +129,7 @@ function mostrarProduto() {
   const maximo = Math.max(...p.historico.map((h) => h.valor_unit))
   $('grafico').replaceChildren(...separarMercados(p.historico, digitados).map((m) => grafico(m, maximo)))
   $('dados').replaceChildren(...p.historico.toReversed().map((h) =>
-    linha([data(h.emitida_em), brl(h.valor_unit), h.pesquisa ? 'pesquisei' : 'paguei', h.mercado])))
+    linha([data(h.emitida_em), brl(h.valor_unit), h.pesquisa ? 'pesquisei' : 'paguei', nomeMercado(h.mercado, [])])))
 }
 
 export function desenharDashboard(novos) {
@@ -142,7 +154,7 @@ export function desenharDashboard(novos) {
   $('sem-pesquisas').hidden = pesquisados.length > 0
   $('resumo-pesquisas').replaceChildren(...pesquisados.map(resumo))
 
-  const mudancas = evolucao(produtos, digitados)
+  const mudancas = evolucao(produtos, digitados).filter((c) => c.variacao)
   $('sem-mudancas').hidden = mudancas.length > 0
   $('mudancas').replaceChildren(...mudancas.map((c) => {
     const botao = el('button', c.descricao, 'link')

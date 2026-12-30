@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { parseNota, agruparPrecos, lerPreco } from './parser.js'
+import { parseNota, agruparPrecos, lerPreco, nomeMercado } from './parser.js'
 import { $, brl, data, pct, el, linha } from './dom.js'
 import { desenharDashboard } from './dashboard.js'
 
@@ -80,8 +80,8 @@ function formPesquisa(descricao) {
 }
 
 function linhaHistorico(h, porKg) {
-  const tr = linha([data(h.emitida_em), h.mercado + (h.pesquisa ? ' (pesquisa)' : ''), brl(h.valor_unit) + porKg])
-  const acao = el('td')
+  const tr = linha([data(h.emitida_em), nomeMercado(h.mercado, []) + (h.pesquisa ? ' (pesquisa)' : ''), brl(h.valor_unit) + porKg])
+  const acao = el('td', null, 'acao')
   if (h.pesquisa) {
     const apagar = el('button', 'Apagar', 'sec')
     apagar.onclick = async () => {
@@ -104,15 +104,17 @@ function listar() {
     const d = el('details')
     d.open = abertos.has(p.descricao)
     d.ontoggle = () => abertos[d.open ? 'add' : 'delete'](p.descricao)
-    const s = el('summary', `${p.descricao} — paguei ${brl(p.atual)} `)
+    const s = el('summary', null, 'item')
+    const preco = el('span', brl(p.atual), 'preco')
     if (p.variacao) {
       const subiu = p.variacao > 0
-      s.append(el('strong', `${subiu ? '▲' : '▼'} ${pct(p.variacao)}`, subiu ? 'subiu' : 'caiu'))
+      preco.append(el('strong', `${subiu ? '▲' : '▼'} ${pct(p.variacao)}`, subiu ? 'subiu' : 'caiu'))
     }
+    s.append(el('span', p.descricao, 'nome'), preco)
     for (const v of p.vistos) {
-      const [texto, classe] = v.diferenca > 0 ? [`${pct(v.diferenca)} mais caro`, 'subiu']
-        : v.diferenca < 0 ? [`${pct(v.diferenca)} mais barato`, 'caiu'] : ['mesmo preço', '']
-      const aviso = el('div', `${v.mercado} em ${data(v.emitida_em)}: ${brl(v.valor_unit)} · `)
+      const [texto, classe] = v.diferenca > 0 ? [`▲ ${pct(v.diferenca)} mais caro`, 'subiu']
+        : v.diferenca < 0 ? [`▼ ${pct(v.diferenca)} mais barato`, 'caiu'] : ['mesmo preço', 'igual']
+      const aviso = el('span', `${v.mercado} em ${data(v.emitida_em)}: ${brl(v.valor_unit)} `, 'aviso')
       aviso.append(el('strong', texto, classe))
       s.append(aviso)
     }

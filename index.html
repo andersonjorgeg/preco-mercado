@@ -4,17 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Preço de Mercado</title>
+  <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
   <main>
     <header>
-      <h1>Preço de Mercado</h1>
+      <div class="logo">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#14213d"/>
+          <path d="M9 24l6-7 5 4 7-9" fill="none" stroke="#e3c27e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div><h1>Preço de Mercado</h1><small>Seu histórico de compras</small></div>
+      </div>
       <button id="sair" class="sec" hidden>Sair</button>
     </header>
     <p id="msg" role="status"></p>
 
     <form id="login" hidden>
+      <h2>Entrar</h2>
       <label>E-mail <input name="email" type="email" autocomplete="username" required></label>
       <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
       <button>Entrar</button>
@@ -83,7 +92,7 @@
           </section>
           <section>
             <h2>O que mais mudou</h2>
-            <p id="sem-mudancas">Ainda não há preços em datas diferentes. Grave outra nota ou lance um preço pesquisado para ver a evolução.</p>
+            <p id="sem-mudancas">Nenhuma mudança de preço ainda. Grave outra nota ou lance um preço pesquisado para ver a evolução.</p>
             <div class="rolagem"><table><tbody id="mudancas"></tbody></table></div>
           </section>
         </div>
